@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SentinelTEMPO Phase 3</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.1.1/crypto-js.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&display=swap');
+:root {
+  --bg: #020408;
+  --panel: #070c12;
+  --border: #0ff2;
+  --accent: #00f0ff;
+  --accent2: #7b2fff;
+  --success: #00ffaa;
+  --warn: #ff4d6d;
+  --text: #c8e6f0;
+  --dim: #3a5060;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Share Tech Mono', monospace;
+  min-height: 100vh;
+  padding: 20px 16px 60px;
+  background-image: radial-gradient(ellipse at 10% 0%, #00f0ff08 0%, transparent 50%),
+                    radial-gradient(ellipse at 90% 100%, #7b2fff08 0%, transparent 50%);
+}
+header { text-align: center; padding: 24px 0 20px; border-bottom: 1px solid var(--border); margin-bottom: 24px; }
+header h1 { font-family: 'Orbitron', sans-serif; font-size: clamp(1.2rem,5vw,1.8rem); font-weight: 900; color: var(--accent); text-shadow: 0 0 20px #00f0ff44; letter-spacing: 0.1em; }
+header p { color: var(--dim); font-size: 0.7rem; margin-top: 4px; }
+.steps { display: flex; gap: 4px; margin-bottom: 20px; }
+.step-bar { flex: 1; height: 3px; border-radius: 2px; background: var(--panel); border: 1px solid var(--border); transition: background 0.3s; }
+.step-bar.active { background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+.step-bar.done { background: var(--success); }
+.card { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 18px; margin-bottom: 14px; position: relative; overflow: hidden; }
+.card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 1px; background: linear-gradient(90deg, transparent, var(--accent), transparent); opacity: 0.4; }
+.card-title { font-family: 'Orbitron', sans-serif; font-size: 0.65rem; color: var(--accent); letter-spacing: 0.15em; text-transform: uppercase; margin-bottom: 12px; }
+label { display: block; font-size: 0.65rem; color: var(--dim); letter-spacing: 0.1em; margin: 10px 0 4px; }
+input { width: 100%; background: #08131a; border: 1px solid #1a3040; border-radius: 6px; color: var(--text); font-family: 'Share Tech Mono', monospace; font-size: 0.75rem; padding: 9px 11px; outline: none; transition: border-color 0.2s; }
+input:focus { border-color: var(--accent); }
+.btn { display: block; width: 100%; margin-top: 14px; padding: 12px; border: none; border-radius: 7px; font-family: 'Orbitron', sans-serif; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.1em; cursor: pointer; background: linear-gradient(135deg, var(--accent), var(--accent2)); color: #000; transition: all 0.2s; }
+.btn:hover { opacity: 0.85; transform: translateY(-1px); }
+.btn:disabled { opacity: 0.35; cursor: not-allowed; transform: none; }
+.log { background: #010508; border: 1px solid #0a1e28; border-radius: 7px; padding: 10px; font-size: 0.68rem; min-height: 70px; max-height: 180px; overflow-y: auto; margin-top: 12px; line-height: 1.8; }
+.log .ok { color: var(--success); }
+.log .err { color: var(--warn); }
+.log .info { color: var(--accent); }
+.log .dim { color: var(--dim); }
+.result { background: #001a10; border: 1px solid var(--success); border-radius: 7px; padding: 12px; margin-top: 12px; font-size: 0.72rem; line-height: 1.8; display: none; }
+.result.show { display: block; }
+.section { display: none; }
+.section.active { display: block; }
+.math-q { background: #08131a; border: 1px solid #1a3040; border-radius: 6px; padding: 10px 12px; margin: 8px 0; font-size: 0.72rem; line-height: 1.6; color: var(--accent); }
+.math-a { color: var(--success); font-weight: bold; margin-top: 4px; }
+.security { font-size: 0.62rem; color: var(--dim); text-align: center; margin-top: 16px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>⬡ SENTINELTEMPO PHASE 3</h1>
+  <p>MATH CHALLENGE // WHITELIST QUEST</p>
+</header>
+
+<div class="steps">
+  <div class="step-bar active" id="bar0"></div>
+  <div class="step-bar" id="bar1"></div>
+  <div class="step-bar" id="bar2"></div>
+  <div class="step-bar" id="bar3"></div>
+  <div class="step-bar" id="bar4"></div>
+</div>
+
+<!-- STEP 0: Keys -->
+<div class="section active" id="sec0">
+  <div class="card">
+    <div class="card-title">// 設定</div>
+    <label>CONSUMER KEY</label><input type="password" id="apiKey" placeholder="貼上 Consumer Key">
+    <label>CONSUMER SECRET</label><input type="password" id="apiSecret" placeholder="貼上 Consumer Secret">
+    <label>ACCESS TOKEN</label><input type="password" id="accessToken" placeholder="貼上 Access Token">
+    <label>ACCESS TOKEN SECRET</label><input type="password" id="accessTokenSecret" placeholder="貼上 Access Token Secret">
+    <label>TWITTER HANDLE（含 @）</label><input type="text" id="handle" value="@Wang_illusory">
+    <label>TEMPO 錢包地址</label><input type="text" id="wallet" value="0xb0520712a141c90094a68cd6268dac8267be4f34">
+    <button class="btn" onclick="goStep1()">開始任務 →</button>
+  </div>
+  <p class="security">🔒 金鑰僅存在瀏覽器記憶體，關閉即消失</p>
+</div>
+
+<!-- STEP 1: Start Quest -->
+<div class="section" id="sec1">
+  <div class="card">
+    <div class="card-title">// 01 — 登記任務</div>
+    <button class="btn" onclick="startQuest()">向 SentinelTEMPO 登記</button>
+    <div class="log" id="log1"></div>
+    <div class="result" id="res1"></div>
+  </div>
+</div>
+
+<!-- STEP 2: Math Challenge -->
+<div class="section" id="sec2">
+  <div class="card">
+    <div class="card-title">// 02 — 數學挑戰</div>
+    <button class="btn" onclick="startChallenge()">取得數學題目並自動解答</button>
+    <div class="log" id="log2"></div>
+    <div id="questions"></div>
+    <div class="result" id="res2"></div>
+  </div>
+</div>
+
+<!-- STEP 3: Tweet -->
+<div class="section" id="sec3">
+  <div class="card">
+    <div class="card-title">// 03 — 發送驗證推文</div>
+    <div class="math-q" id="tweetPreview"></div>
+    <button class="btn" onclick="postTweet()">發送推文</button>
+    <div class="log" id="log3"></div>
+    <div class="result" id="res3"></div>
+  </div>
+</div>
+
+<!-- STEP 4: Verify & Complete -->
+<div class="section" id="sec4">
+  <div class="card">
+    <div class="card-title">// 04 — 驗證並完成</div>
+    <div class="log" id="log4"></div>
+    <div class="result" id="res4"></div>
+  </div>
+</div>
+
+<script>
+const BASE = 'https://sentineltempo.onrender.com';
+let S = { apiKey:'', apiSecret:'', accessToken:'', accessTokenSecret:'', handle:'', wallet:'', questId:'', code:'', finalAnswer:'', tweetUrl:'' };
+
+function log(id, msg, type='info') {
+  const b = document.getElementById(id);
+  const s = document.createElement('span');
+  s.className = 'log ' + type;
+  s.textContent = (type==='ok'?'✓ ':type==='err'?'✗ ':'> ') + msg;
+  b.appendChild(s);
+  b.appendChild(document.createElement('br'));
+  b.scrollTop = b.scrollHeight;
+}
+
+function showResult(id, html) {
+  const el = document.getElementById(id);
+  el.innerHTML = html;
+  el.classList.add('show');
+}
+
+function setBar(i, status) {
+  document.getElementById('bar'+i).className = 'step-bar ' + status;
+}
+
+function goSection(n) {
+  document.querySelectorAll('.section').forEach((s,i) => s.classList.toggle('active', i===n));
+  for(let i=0;i<5;i++) setBar(i, i<n?'done':i===n?'active':'');
+  window.scrollTo(0,0);
+}
+
+function goStep1() {
+  S.apiKey = document.getElementById('apiKey').value.trim();
+  S.apiSecret = document.getElementById('apiSecret').value.trim();
+  S.accessToken = document.getElementById('accessToken').value.trim();
+  S.accessTokenSecret = document.getElementById('accessTokenSecret').value.trim();
+  S.handle = document.getElementById('handle').value.trim();
+  S.wallet = document.getElementById('wallet').value.trim();
+  if(!S.handle.startsWith('@')) S.handle = '@'+S.handle;
+  if(!S.apiKey||!S.apiSecret||!S.accessToken||!S.accessTokenSecret) { alert('請填寫所有金鑰！'); return; }
+  goSection(1);
+}
+
+// ── Math Solver ────────────────────────────────
+function evalPolynomial(prompt) {
+  // Extract coefficients and x value
+  const xMatch = prompt.match(/x\s*=\s*(-?\d+)/);
+  if (!xMatch) return null;
+  const x = parseInt(xMatch[1]);
+  
+  // Extract polynomial expression P(x) = ...
+  const polyMatch = prompt.match(/P\(x\)\s*=\s*([^.]+)/);
+  if (!polyMatch) return null;
+  
+  let expr = polyMatch[1].trim();
+  // Replace x^n with Math.pow(x,n), handle negative x carefully
+  expr = expr.replace(/(-?\d*\.?\d*)\s*x\^(\d+)/g, (m, coef, exp) => {
+    const c = coef === '' || coef === '+' ? 1 : coef === '-' ? -1 : parseFloat(coef);
+    return `(${c})*Math.pow(${x},${exp})`;
+  });
+  expr = expr.replace(/(-?\d*\.?\d*)\s*x(?!\^)/g, (m, coef) => {
+    const c = coef === '' || coef === '+' ? 1 : coef === '-' ? -1 : parseFloat(coef);
+    return `(${c}*${x})`;
+  });
+  try {
+    return Math.round(eval(expr)).toString();
+  } catch(e) {
+    return null;
+  }
+}
+
+function evalDeterminant(prompt) {
+  // Extract 3x3 matrix - look for pattern of 9 numbers in matrix format
+  const nums = prompt.match(/-?\d+/g);
+  if (!nums || nums.length < 9) return null;
+  // Find the matrix - usually last 9 numbers or look for bracket pattern
+  const matNums = nums.slice(-9).map(Number);
+  const a=matNums[0],b=matNums[1],c=matNums[2];
+  const d=matNums[3],e=matNums[4],f=matNums[5];
+  const g=matNums[6],h=matNums[7],k=matNums[8];
+  const det = a*(e*k-f*h) - b*(d*k-f*g) + c*(d*h-e*g);
+  return Math.round(det).toString();
+}
+
+function evalModExp(prompt) {
+  // a^b mod m
+  const match = prompt.match(/(\d+)\s*\^\s*(\d+)\s*mod\s*(\d+)/i);
+  if (!match) return null;
+  let [,a,b,m] = match.map(Number);
+  // Fast modular exponentiation
+  let result = 1n;
+  let base = BigInt(a) % BigInt(m);
+  let exp = BigInt(b);
+  const mod = BigInt(m);
+  while (exp > 0n) {
+    if (exp % 2n === 1n) result = result * base % mod;
+    exp = exp / 2n;
+    base = base * base % mod;
+  }
+  return result.toString();
+}
+
+function evalSystem(prompt) {
+  // Solve 3-variable linear system
+  // Look for equations like: ax + by + cz = d
+  const lines = prompt.split('\n');
+  const eqs = [];
+  for (const line of lines) {
+    const match = line.match(/([+-]?\s*\d*)\s*x\s*([+-]\s*\d*)\s*y\s*([+-]\s*\d*)\s*z\s*=\s*([+-]?\s*\d+)/i);
+    if (match) {
+      const parseCoef = (s) => {
+        s = s.replace(/\s/g,'');
+        if (s===''||s==='+') return 1;
+        if (s==='-') return -1;
+        return parseInt(s);
+      };
+      eqs.push([parseCoef(match[1]), parseCoef(match[2]), parseCoef(match[3]), parseInt(match[4].replace(/\s/g,''))]);
+    }
+  }
+  if (eqs.length < 3) return null;
+  
+  // Gaussian elimination
+  const [a1,b1,c1,d1] = eqs[0];
+  const [a2,b2,c2,d2] = eqs[1];
+  const [a3,b3,c3,d3] = eqs[2];
+  
+  // Using Cramer's rule
+  const det = a1*(b2*c3-b3*c2) - b1*(a2*c3-a3*c2) + c1*(a2*b3-a3*b2);
+  if (det === 0) return null;
+  
+  const dx = d1*(b2*c3-b3*c2) - b1*(d2*c3-d3*c2) + c1*(d2*b3-d3*b2);
+  const dy = a1*(d2*c3-d3*c2) - d1*(a2*c3-a3*c2) + c1*(a2*d3-a3*d2);
+  const dz = a1*(b2*d3-b3*d2) - b1*(a2*d3-a3*d2) + d1*(a2*b3-a3*b2);
+  
+  const x = Math.round(dx/det);
+  const y = Math.round(dy/det);
+  const z = Math.round(dz/det);
+  return `${x},${y},${z}`;
+}
+
+function evalCombinatorics(prompt) {
+  // C(n, k)
+  const match = prompt.match(/C\((\d+),\s*(\d+)\)/i) || prompt.match(/(\d+)\s*choose\s*(\d+)/i);
+  if (!match) return null;
+  let n = parseInt(match[1]), k = parseInt(match[2]);
+  if (k > n) return '0';
+  if (k === 0 || k === n) return '1';
+  k = Math.min(k, n-k);
+  let result = 1n;
+  for (let i = 0; i < k; i++) {
+    result = result * BigInt(n-i) / BigInt(i+1);
+  }
+  return result.toString();
+}
+
+function solveQuestion(q) {
+  const type = q.type;
+  const prompt = q.prompt;
+  
+  try {
+    if (type === 'polynomial') return evalPolynomial(prompt);
+    if (type === 'matrix_determinant') return evalDeterminant(prompt);
+    if (type === 'modular_exponentiation') return evalModExp(prompt);
+    if (type === 'system_of_equations') return evalSystem(prompt);
+    if (type === 'combinatorics') return evalCombinatorics(prompt);
+  } catch(e) {
+    console.error('Solve error:', e);
+  }
+  return null;
+}
+
+// ── OAuth 1.0a ────────────────────────────────
+function oauthSign(method, url, params={}) {
+  const allParams = {
+    oauth_consumer_key: S.apiKey,
+    oauth_nonce: Math.random().toString(36).substring(2) + Date.now(),
+    oauth_signature_method: 'HMAC-SHA1',
+    oauth_timestamp: Math.floor(Date.now()/1000).toString(),
+    oauth_token: S.accessToken,
+    oauth_version: '1.0',
+    ...params
+  };
+  const sortedKeys = Object.keys(allParams).sort();
+  const paramStr = sortedKeys.map(k => encodeURIComponent(k)+'='+encodeURIComponent(allParams[k])).join('&');
+  const baseStr = method.toUpperCase()+'&'+encodeURIComponent(url)+'&'+encodeURIComponent(paramStr);
+  const signingKey = encodeURIComponent(S.apiSecret)+'&'+encodeURIComponent(S.accessTokenSecret);
+  const sig = CryptoJS.HmacSHA1(baseStr, signingKey).toString(CryptoJS.enc.Base64);
+  allParams.oauth_signature = sig;
+  return 'OAuth ' + Object.keys(allParams).filter(k=>k.startsWith('oauth')).map(k=>encodeURIComponent(k)+'="'+encodeURIComponent(allParams[k])+'"').join(', ');
+}
+
+// ── Quest Steps ───────────────────────────────
+async function startQuest() {
+  const btn = event.target; btn.disabled = true;
+  log('log1', '連線到 SentinelTEMPO...', 'info');
+  try {
+    const res = await fetch(BASE+'/api/quest/start', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({twitter: S.handle})
+    });
+    const data = await res.json();
+    if (res.status === 409) { log('log1','此帳號已有任務，嘗試繼續...','warn'); btn.disabled=false; return; }
+    if (!res.ok) { log('log1','錯誤: '+(data.error||res.status),'err'); btn.disabled=false; return; }
+    S.questId = data.questId;
+    S.code = data.code;
+    log('log1','任務開始！','ok');
+    log('log1','Quest ID: '+S.questId,'dim');
+    log('log1','Code: '+S.code,'ok');
+    showResult('res1', `<b>Quest ID:</b> ${S.questId}<br><b>Code:</b> ${S.code}`);
+    setTimeout(()=>goSection(2), 1500);
+  } catch(e) { log('log1','錯誤: '+e.message,'err'); btn.disabled=false; }
+}
+
+async function startChallenge() {
+  const btn = event.target; btn.disabled = true;
+  log('log2','取得數學題目...','info');
+  try {
+    const res = await fetch(BASE+'/api/quest/challenge/start', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({questId: S.questId})
+    });
+    const data = await res.json();
+    if (!res.ok) { log('log2','錯誤: '+(data.error||res.status),'err'); btn.disabled=false; return; }
+    
+    const questions = data.questions;
+    log('log2',`收到 ${questions.length} 題，開始解題...`,'ok');
+    
+    const qDiv = document.getElementById('questions');
+    qDiv.innerHTML = '';
+    const answers = [];
+    
+    for (const q of questions) {
+      const ans = solveQuestion(q);
+      answers.push(ans || '0');
+      const div = document.createElement('div');
+      div.className = 'math-q';
+      div.innerHTML = `<b>Q${q.index} [${q.type}]</b><br>${q.prompt}<div class="math-a">答案: ${ans || '無法解析'}</div>`;
+      qDiv.appendChild(div);
+      log('log2',`Q${q.index}: ${ans}`,'ok');
+    }
+    
+    // Submit answers
+    log('log2','提交答案...','info');
+    await new Promise(r => setTimeout(r, 500));
+    
+    const submitRes = await fetch(BASE+'/api/quest/challenge/submit', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({questId: S.questId, answers: answers})
+    });
+    const submitData = await submitRes.json();
+    
+    if (submitData.solved) {
+      S.finalAnswer = submitData.finalAnswer;
+      log('log2','全部答對！✓','ok');
+      log('log2','Final Answer: '+S.finalAnswer,'ok');
+      showResult('res2', `✓ 挑戰完成！<br>Final Answer: <b>${S.finalAnswer}</b><br>正確: ${submitData.correctCount}/${submitData.total}`);
+      
+      // Prepare tweet
+      const tweet = `I just completed a quest for SentinelTEMPO -- the first agentic NFT collection on Tempo Chain ${S.code} finalAnswer:${S.finalAnswer} @SentinelTEMPO`;
+      document.getElementById('tweetPreview').textContent = tweet;
+      setTimeout(()=>goSection(3), 2000);
+    } else {
+      log('log2',`部分答錯: ${submitData.wrongQuestions?.join(', ')} | 剩餘嘗試: ${submitData.remainingAttempts}`,'err');
+      log('log2','重試中...','info');
+      btn.disabled = false;
+    }
+  } catch(e) { log('log2','錯誤: '+e.message,'err'); btn.disabled=false; }
+}
+
+async function postTweet() {
+  const btn = event.target; btn.disabled = true;
+  const tweetText = `I just completed a quest for SentinelTEMPO -- the first agentic NFT collection on Tempo Chain ${S.code} finalAnswer:${S.finalAnswer} @SentinelTEMPO`;
+  log('log3','發送推文...','info');
+  try {
+    const tweetUrl = 'https://api.twitter.com/2/tweets';
+    const auth = oauthSign('POST', tweetUrl);
+    const res = await fetch(tweetUrl, {
+      method:'POST',
+      headers:{'Authorization':auth,'Content-Type':'application/json'},
+      body: JSON.stringify({text: tweetText})
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      log('log3','推文失敗: '+(data?.detail||JSON.stringify(data)),'err');
+      btn.disabled=false; return;
+    }
+    const tweetId = data.data?.id;
+    const handleClean = S.handle.replace('@','');
+    S.tweetUrl = `https://x.com/${handleClean}/status/${tweetId}`;
+    log('log3','推文成功！','ok');
+    log('log3',S.tweetUrl,'dim');
+    showResult('res3', `✓ 推文已發送<br><a href="${S.tweetUrl}" target="_blank" style="color:#00f0ff">${S.tweetUrl}</a>`);
+    setTimeout(()=>verifyAndComplete(), 2000);
+  } catch(e) { log('log3','錯誤: '+e.message,'err'); btn.disabled=false; }
+}
+
+async function verifyAndComplete() {
+  goSection(4);
+  log('log4','驗證推文...','info');
+  try {
+    const vRes = await fetch(BASE+'/api/quest/verify', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({questId: S.questId, tweetUrl: S.tweetUrl})
+    });
+    const vData = await vRes.json();
+    if (!vRes.ok) { log('log4','驗證失敗: '+(vData.error||vData.reason||vRes.status),'err'); return; }
+    log('log4','推文驗證成功！','ok');
+    
+    await new Promise(r=>setTimeout(r,1000));
+    log('log4','提交錢包地址...','info');
+    
+    const cRes = await fetch(BASE+'/api/quest/complete', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({questId: S.questId, tempoAddress: S.wallet})
+    });
+    const cData = await cRes.json();
+    if (!cRes.ok) { log('log4','完成失敗: '+(cData.error||cRes.status),'err'); return; }
+    
+    log('log4','任務完成！','ok');
+    showResult('res4', `
+      <div style="text-align:center;padding:12px 0">
+        <div style="font-size:1.8rem">🎉</div>
+        <div style="color:#00ffaa;font-family:Orbitron,sans-serif;font-size:0.9rem;margin:8px 0">QUEST COMPLETE</div>
+        <div>Twitter: ${S.handle}</div>
+        <div>Wallet: ${S.wallet}</div>
+        <div style="color:#3a5060;font-size:0.65rem;margin-top:6px">已登記 SentinelTEMPO 白名單 ✓</div>
+      </div>
+    `);
+    setBar(4,'done');
+  } catch(e) { log('log4','錯誤: '+e.message,'err'); }
+}
+</script>
+</body>
+</html>
